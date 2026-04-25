@@ -1,0 +1,321 @@
+================================================================================
+  TIERUP AI — PROJECT ARCHITECTURE
+================================================================================
+
+OVERVIEW
+--------
+TierUp AI is a full-stack AI-powered job search and application tracker built
+for international students. It scrapes real LinkedIn job listings via Apify,
+analyses them against a user profile using OpenAI GPT-4o, and helps generate
+tailored CVs and cover letters.
+
+  Frontend : Next.js 14 (React, TypeScript, Tailwind CSS)  → http://localhost:3000
+  Backend  : FastAPI (Python, async, SQLite)                → http://localhost:8000
+
+All /api/* requests from the browser are transparently proxied by Next.js
+rewrites to the FastAPI backend (configured in frontend/next.config.js).
+
+
+--------------------------------------------------------------------------------
+DIRECTORY STRUCTURE
+--------------------------------------------------------------------------------
+
+E:/Jobs Tracker/
+│
+├── .env                        API keys (OPENAI_API_KEY, APIFY_API_TOKEN, etc.)
+├── .env.example                Template for .env
+├── autojob.db                  SQLite database (auto-created on first run)
+├── my_profile.json             Active user profile (read/written by profile API)
+├── requirements.txt            Top-level Python dependencies
+├── start.bat                   One-click launcher for both servers
+│
+├── results/                    Saved markdown reports (job searches, CV outputs)
+│
+├── Sponcer Company List/
+│   └── United Kingdom/
+│       └── *.csv               UK Home Office visa sponsor CSV (loaded into DB)
+│
+├── backend/                    FastAPI application
+│   ├── main.py                 App entry point, CORS, router registration
+│   ├── database.py             SQLite schema, init_db(), get_db() context manager
+│   ├── requirements.txt        Backend Python dependencies
+│   │
+│   ├── routers/
+│   │   ├── jobs.py             POST /api/jobs/search — SSE job search stream
+│   │   ├── tracker.py          CRUD /api/tracker — application tracking
+│   │   ├── cv.py               POST /api/cv/optimize, /api/cv/batch — CV generation
+│   │   ├── profile.py          GET/POST /api/profile — profile management
+│   │   ├── results.py          GET /api/results, /api/activity — saved reports
+│   │   ├── sponsor.py          GET/POST /api/sponsors/* — visa sponsor lookup
+│   │   └── search_history.py   GET/POST /api/search-history — search history log
+│   │
+│   └── services/
+│       ├── claude_agent.py     OpenAI GPT-4o streaming agent (web search + analysis)
+│       ├── apify_scraper.py    LinkedIn scraper via Apify actor (start + poll pattern)
+│       └── file_store.py       Saves/reads result .md files, parses job cards
+│
+└── frontend/                   Next.js application
+    ├── next.config.js          Rewrites /api/* → http://localhost:8000/api/*
+    ├── package.json
+    ├── tailwind.config.ts
+    │
+    ├── app/
+    │   ├── layout.tsx          Root layout — Navbar, SiteFooter, system font stack
+    │   ├── page.tsx            / → redirects to /jobs
+    │   ├── globals.css         Tailwind base + component classes
+    │   ├── critical.css        Failsafe CSS (loaded before Tailwind)
+    │   ├── jobs/page.tsx       Job search page (main feature)
+    │   ├── applications/page.tsx  Application tracker (Kanban-style tabs)
+    │   ├── cv/page.tsx         CV optimiser (URL or paste job description)
+    │   ├── profile/page.tsx    User profile editor (JSON-based)
+    │   ├── privacy/            Privacy policy page
+    │   └── terms/              Terms of service page
+    │
+    ├── components/
+    │   ├── Navbar.tsx          Top navigation bar with active route highlighting
+    │   ├── SiteFooter.tsx      Footer links
+    │   ├── JobCard.tsx         Job result card (score, fit, gaps, tip, actions)
+    │   ├── RightPanel.tsx      Activity stats + trending skills sidebar
+    │   └── illustrations/      SVG illustrations (TerminalIllustration, etc.)
+    │
+    └── lib/
+        ├── api.ts              fetch wrappers: api.get/post/patch/delete, streamPost
+        ├── types.ts            Shared TypeScript types (Application, JobCard, etc.)
+        └── utils.ts            initials(), scorePillClass(), formatDate()
+
+
+--------------------------------------------------------------------------------
+DATABASE SCHEMA  (autojob.db — SQLite)
+--------------------------------------------------------------------------------
+
+  applications
+    id          TEXT PRIMARY KEY       (timestamp-based, e.g. "20260418123456789")
+    title       TEXT
+    company     TEXT
+    url         TEXT
+    status      TEXT                   CHECK: saved|applied|interviewing|offer|rejected
+    starred     INTEGER DEFAULT 0      (1 = starred)
+    added       TEXT                   (YYYY-MM-DD)
+    notes       TEXT
+    updated_at  TEXT                   (ISO 8601)
+
+  profile_versions
+    name        TEXT PRIMARY KEY       (user-defined version name)
+    content     TEXT                   (JSON string of profile)
+    created_at  TEXT
+
+  activity_log
+    id          INTEGER AUTOINCREMENT
+    event_type  TEXT                   ("job_search" | "cv_generate")
+    filename    TEXT
+    jobs_count  INTEGER
+    created_at  TEXT
+
+  sponsors
+    id          INTEGER AUTOINCREMENT
+    name        TEXT                   (original company name)
+    name_norm   TEXT                   (normalised for fuzzy matching)
+    city        TEXT
+    county      TEXT
+    rating      TEXT
+    route       TEXT
+    INDEX: idx_sponsors_name_norm
+
+  search_history
+    id          TEXT PRIMARY KEY
+    job_title   TEXT
+    company     TEXT
+    location    TEXT
+    salary      TEXT
+    experience  TEXT
+    limit_n     INTEGER
+    jobs_found  INTEGER
+    created_at  TEXT
+
+
+--------------------------------------------------------------------------------
+API ENDPOINTS
+--------------------------------------------------------------------------------
+
+  GET    /api/health                        Health check → {"status": "ok"}
+
+  -- Profile --
+  GET    /api/profile                       Read active profile (my_profile.json)
+  POST   /api/profile                       Save profile to my_profile.json
+  GET    /api/profile/versions              List saved profile versions
+  POST   /api/profile/versions             Save current profile as named version
+  DELETE /api/profile/versions/{name}      Delete a named version
+  POST   /api/profile/versions/{name}/load Restore named version as active
+
+  -- Jobs (SSE streaming) --
+  POST   /api/jobs/search                  Stream job search results
+    Body: { job_title, company, location, salary, experience, limit }
+    Events emitted:
+      status  → { message }               (progress updates)
+      jobs    → { jobs[], source, analysing? }  (raw results first, then scored)
+      delta   → { text }                  (web-search streaming text)
+      done    → { filename, cards? }
+      error   → { message }
+
+  -- Application Tracker --
+  GET    /api/tracker                      List all applications (?status= filter)
+  POST   /api/tracker                      Add application (409 if duplicate)
+  PATCH  /api/tracker/{id}                Update status / notes / starred
+  DELETE /api/tracker/{id}                Remove application
+
+  -- CV Generation (SSE streaming) --
+  POST   /api/cv/optimize                  Optimise CV for one job (url or text mode)
+  POST   /api/cv/batch                     Batch CV packages for multiple jobs
+
+  -- Results & Activity --
+  GET    /api/results                      List saved .md result files
+  GET    /api/results/{filename}           Read a result file (plain text)
+  GET    /api/activity                     Aggregate counts + recent log entries
+
+  -- Visa Sponsors --
+  POST   /api/sponsors/import             Load UK sponsor CSV into DB
+  GET    /api/sponsors/check?company=     Check if company is a visa sponsor
+  GET    /api/sponsors/search?q=          Search sponsors by partial name
+
+  -- Search History --
+  GET    /api/search-history              Last 100 searches
+  POST   /api/search-history             Log a new search entry
+
+
+--------------------------------------------------------------------------------
+JOB SEARCH FLOW
+--------------------------------------------------------------------------------
+
+  User submits search form
+       │
+       ▼
+  POST /api/jobs/search  (SSE stream opens)
+       │
+       ├─ [APIFY PATH — if APIFY_API_TOKEN set] ──────────────────────────────┐
+       │    1. Start Apify actor (curious_coder/linkedin-jobs-scraper)         │
+       │       with a LinkedIn search URL built from job_title + location      │
+       │    2. Poll live dataset every 2 s (max 35 s)                          │
+       │    3. Abort actor once enough results collected                        │
+       │    4. Emit SSE "jobs" with raw listings → user sees cards immediately │
+       │    5. Send listings + user profile to GPT-4o for scoring              │
+       │    6. Emit SSE "jobs" again with scores, fit, gaps, tip               │
+       │    7. Save result file, emit SSE "done"                               │
+       │                                                                        │
+       └─ [WEB SEARCH PATH — fallback / no Apify token] ─────────────────────┘
+            1. Build prompt from user profile + search params
+            2. Stream GPT-4o response with web_search + web_fetch tools
+               (DuckDuckGo via ddgs, page fetch via requests)
+            3. Emit SSE "delta" tokens as Claude writes
+            4. Parse markdown job cards from completed response
+            5. Save result file, emit SSE "done" with parsed cards
+
+
+--------------------------------------------------------------------------------
+CV GENERATION FLOW
+--------------------------------------------------------------------------------
+
+  User provides job URL or pastes description
+       │
+       ▼
+  POST /api/cv/optimize
+       │
+       ├─ mode="url"  → tools: web_fetch + web_search (fetches live job posting)
+       └─ mode="text" → tools: web_search only
+       │
+       ▼
+  GPT-4o streams:
+    - Optimised Professional Summary
+    - Skills to Highlight (ATS-matched)
+    - Improved STAR experience bullets
+    - ATS Keywords (10–15)
+    - What to Remove / De-emphasise
+    - Cover Letter (max 350 words)
+       │
+       ▼
+  SSE "delta" tokens stream to browser → saved as .md in results/
+
+
+--------------------------------------------------------------------------------
+VISA SPONSOR CHECK
+--------------------------------------------------------------------------------
+
+  The UK Home Office publishes a register of licensed sponsors. Load it once:
+
+    POST /api/sponsors/import   (reads CSV from "Sponcer Company List/United Kingdom/")
+
+  After import, every job card in search results is automatically checked against
+  the sponsors table. Matched companies get visa_sponsored=true and a green
+  "Visa Sponsor" badge on their job card.
+
+  Matching strategy (in order):
+    1. Exact normalised name match (lowercase + punctuation stripped)
+    2. DB name LIKE %query words%  (catches "Google UK Ltd" → "Google")
+
+
+--------------------------------------------------------------------------------
+KEY TECHNOLOGIES
+--------------------------------------------------------------------------------
+
+  Backend
+    Python 3.12+        Runtime
+    FastAPI             Async web framework, SSE streaming
+    aiosqlite           Async SQLite driver
+    openai              GPT-4o API (job analysis, CV generation, web search agent)
+    apify-client        LinkedIn scraper via Apify cloud actors
+    ddgs                DuckDuckGo search (fallback web search tool)
+    python-dotenv       .env loading
+    uvicorn             ASGI server
+
+  Frontend
+    Next.js 14          React framework with file-based routing
+    TypeScript          Type safety across all components
+    Tailwind CSS        Utility-first styling
+    fetch + ReadableStream  SSE consumption via streamPost() in lib/api.ts
+
+  Infrastructure
+    SQLite              Single-file local database (autojob.db)
+    File system         Markdown reports stored in results/ directory
+    Apify Cloud         LinkedIn scraping (actor: curious_coder/linkedin-jobs-scraper)
+    OpenAI API          GPT-4o for analysis, CV generation, and agentic web search
+
+
+--------------------------------------------------------------------------------
+HOW TO RUN
+--------------------------------------------------------------------------------
+
+  Prerequisites:
+    - Python 3.12+  with pip
+    - Node.js 18+   with npm
+    - API keys in .env:
+        OPENAI_API_KEY=sk-...
+        APIFY_API_TOKEN=apify_api_...   (optional — enables LinkedIn scraping)
+
+  Option A — One click:
+    Double-click  start.bat
+
+  Option B — Manual:
+    Terminal 1 (backend):
+      cd backend
+      pip install -r requirements.txt
+      python -m uvicorn main:app --reload --port 8000
+
+    Terminal 2 (frontend):
+      cd frontend
+      npm install
+      npm run dev
+
+  Then open:  http://localhost:3000
+
+
+--------------------------------------------------------------------------------
+FIRST-TIME SETUP
+--------------------------------------------------------------------------------
+
+  1. Edit my_profile.json with your real details (or use the Profile page in-app).
+  2. Import the UK visa sponsor list:
+       POST http://localhost:8000/api/sponsors/import
+     Or via browser: open http://localhost:3000, go to any page, run in console:
+       fetch('/api/sponsors/import', {method:'POST'}).then(r=>r.json()).then(console.log)
+  3. Search for jobs on the Jobs page — results appear in ~15–20 seconds.
+
+================================================================================

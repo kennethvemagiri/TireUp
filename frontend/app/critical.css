@@ -1,0 +1,219 @@
+/*
+  Plain CSS failsafe: navbar, body, and main stay usable if Tailwind utilities
+  fail to load (e.g. broken dev cache). Loaded before globals.css.
+*/
+html {
+  color-scheme: light;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #fafafa;
+  color: #0a0a0a;
+}
+
+main.app-main {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 1400px;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+  padding: 24px 16px;
+}
+
+@media (min-width: 640px) {
+  main.app-main {
+    padding: 32px 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  main.app-main {
+    padding: 32px 32px;
+  }
+}
+
+/* Header */
+.app-site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e5e5;
+  box-sizing: border-box;
+}
+
+.app-site-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 8px 16px;
+  box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+  .app-site-header-inner {
+    padding: 8px 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-site-header-inner {
+    padding: 8px 32px;
+  }
+}
+
+.app-site-header a.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-decoration: none;
+  color: #0a0a0a;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.app-site-header .brand-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+@media (min-width: 640px) {
+  .app-site-header .brand-title {
+    font-size: 15px;
+  }
+}
+
+.app-site-header .brand-tag {
+  font-size: 10px;
+  line-height: 1.25;
+  color: #737373;
+}
+
+@media (min-width: 640px) {
+  .app-site-header .brand-tag {
+    font-size: 11px;
+  }
+}
+
+.app-site-header nav {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  overflow-x: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: -4px;
+  padding: 4px 0;
+}
+
+@media (min-width: 640px) {
+  .app-site-header nav {
+    gap: 24px;
+    padding: 0;
+  }
+}
+
+.app-site-header nav a {
+  font-size: 14px;
+  color: #525252;
+  text-decoration: none;
+  white-space: nowrap;
+  padding-bottom: 4px;
+  border-bottom: 2px solid transparent;
+}
+
+.app-site-header nav a:hover {
+  color: #0a0a0a;
+}
+
+.app-site-header nav a.nav-active {
+  color: #0a0a0a;
+  font-weight: 600;
+  border-bottom-color: #0a0a0a;
+}
+
+/* Footer */
+.app-site-footer {
+  margin-top: auto;
+  border-top: 1px solid #e5e5e5;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.app-site-footer-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 32px 16px;
+  box-sizing: border-box;
+}
+
+@media (min-width: 640px) {
+  .app-site-footer-inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 32px 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-site-footer-inner {
+    padding: 32px 32px;
+  }
+}
+
+.app-site-footer-copy {
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #737373;
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .app-site-footer-copy {
+    text-align: left;
+  }
+}
+
+.app-site-footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 24px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #525252;
+}
+
+.app-site-footer-legal a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-site-footer-legal a:hover {
+  color: #0a0a0a;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    font-size: 14px;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background-color: #fafafa;
+    color: #0a0a0a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  input,
+  textarea,
+  select {
+    outline: none;
+  }
+}
+
+@layer components {
+  .input-base {
+    @apply w-full bg-white border border-[#e5e5e5] rounded-md px-3 py-2 text-sm text-[#0a0a0a] placeholder-[#a3a3a3] focus:border-[#0a0a0a] focus:ring-1 focus:ring-[#0a0a0a] transition-colors;
+  }
+
+  .btn-primary {
+    @apply bg-[#0a0a0a] text-white text-sm font-medium px-4 py-2 rounded-[6px] hover:bg-[#262626] transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply bg-white text-[#0a0a0a] text-sm font-medium px-4 py-2 rounded-[6px] border border-[#0a0a0a] hover:bg-[#fafafa] transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .card {
+    @apply bg-white border border-[#e5e5e5] rounded-[8px] p-5;
+  }
+
+  .nav-link {
+    @apply text-sm text-[#525252] hover:text-[#0a0a0a] transition-colors pb-1;
+  }
+
+  .nav-link-active {
+    @apply text-sm text-[#0a0a0a] font-semibold pb-1 border-b-2 border-[#0a0a0a];
+  }
+
+  .page-title {
+    @apply text-2xl font-bold tracking-tight text-[#0a0a0a];
+  }
+
+  .page-subtitle {
+    @apply text-sm text-[#737373] mt-1;
+  }
+
+  .section-label {
+    @apply text-xs font-semibold uppercase tracking-wider text-[#a3a3a3] mb-3;
+  }
+
+  .stat-card {
+    @apply bg-white border border-[#e5e5e5] rounded-[8px] p-4 flex flex-col gap-1;
+  }
+
+  .stat-value {
+    @apply text-2xl font-bold text-[#0a0a0a];
+  }
+
+  .stat-label {
+    @apply text-xs text-[#737373];
+  }
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #e5e5e5;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a3a3a3;
+}
+
+/* Streaming text */
+.stream-output {
+  font-family: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #0a0a0a;
+}
+
+/* Spinner */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #e5e5e5;
+  border-top-color: #0a0a0a;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+}
+
+/* Pulse dot */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  background: #0a0a0a;
+  border-radius: 50%;
+  animation: pulse 1.2s ease-in-out infinite;
+  display: inline-block;
+}
